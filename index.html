@@ -1,0 +1,1723 @@
+<!doctype html>
+<html lang="ka">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>FaceLink — Firebase</title>
+    <script
+      defer
+      src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"
+    ></script>
+
+    <!-- ======================================================
+  🔥 FIREBASE SDK
+  დოკუმენტაცია: https://firebase.google.com/docs/web/setup
+====================================================== -->
+    <script type="module">
+      import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+      import {
+        getFirestore,
+        collection,
+        addDoc,
+        getDocs,
+      } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+      // ╔══════════════════════════════════════════════════════╗
+      // ║  👇 აქ ჩასვი შენი Firebase კონფიგი (ნაბიჯი 4)      ║
+      // ╚══════════════════════════════════════════════════════╝
+      const firebaseConfig = {
+        apiKey: "AIzaSyCILb8ELy2qtRrVAMV0cDg-SEmrhMZInPE",
+        authDomain: "facelink-bcad9.firebaseapp.com",
+        databaseURL: "https://facelink-bcad9-default-rtdb.firebaseio.com",
+        projectId: "facelink-bcad9",
+        storageBucket: "facelink-bcad9.firebasestorage.app",
+        messagingSenderId: "212391743745",
+        appId: "1:212391743745:web:f4a4fcba52878960450b00",
+        measurementId: "G-SPT4KHWQQN",
+      };
+
+      const app = initializeApp(firebaseConfig);
+      const db = getFirestore(app);
+
+      // ── Firebase helpers ──────────────────────────────────
+      // მომხმარებლის შენახვა Firestore-ში
+      window.dbSaveUser = async (user) => {
+        // user.descriptor არის Array (Float32Array-დან გარდაქმნილი)
+        await addDoc(collection(db, "users"), user);
+      };
+
+      // ყველა მომხმარებლის წამოღება Firestore-იდან
+      window.dbGetUsers = async () => {
+        const snap = await getDocs(collection(db, "users"));
+        return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      };
+
+      // Firebase მზადაა
+      window._firebaseReady = true;
+    </script>
+
+    <style>
+      @import url("https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap");
+
+      :root {
+        --bg: #050810;
+        --surface: rgba(255, 255, 255, 0.04);
+        --surface2: rgba(255, 255, 255, 0.08);
+        --border: rgba(255, 255, 255, 0.1);
+        --accent: #00f5c4;
+        --accent2: #7b61ff;
+        --danger: #ff4d6d;
+        --text: #f0f0f0;
+        --muted: rgba(240, 240, 240, 0.45);
+        --glass: rgba(10, 15, 30, 0.7);
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      body {
+        background: var(--bg);
+        color: var(--text);
+        font-family: "DM Sans", sans-serif;
+        min-height: 100vh;
+        overflow-x: hidden;
+      }
+      body::before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        z-index: 0;
+        background:
+          radial-gradient(
+            ellipse 80% 60% at 20% 10%,
+            rgba(0, 245, 196, 0.07) 0%,
+            transparent 60%
+          ),
+          radial-gradient(
+            ellipse 60% 50% at 80% 80%,
+            rgba(123, 97, 255, 0.08) 0%,
+            transparent 60%
+          );
+        pointer-events: none;
+      }
+      .grid-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 0;
+        background-image:
+          linear-gradient(rgba(255, 255, 255, 0.02) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
+        background-size: 60px 60px;
+        pointer-events: none;
+      }
+      .page {
+        display: none;
+        position: relative;
+        z-index: 1;
+        min-height: 100vh;
+        padding: 24px;
+        animation: fadeIn 0.5s ease;
+      }
+      .page.active {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+      }
+      @keyframes fadeIn {
+        from {
+          opacity: 0;
+          transform: translateY(12px);
+        }
+        to {
+          opacity: 1;
+          transform: none;
+        }
+      }
+
+      nav {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        z-index: 100;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 16px 24px;
+        background: rgba(5, 8, 16, 0.8);
+        backdrop-filter: blur(20px);
+        border-bottom: 1px solid var(--border);
+      }
+      .logo {
+        font-family: "Syne", sans-serif;
+        font-weight: 800;
+        font-size: 1.3rem;
+        color: var(--accent);
+      }
+      .logo span {
+        color: var(--text);
+      }
+      .nav-links {
+        display: flex;
+        gap: 8px;
+      }
+      .nav-btn {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        color: var(--text);
+        padding: 8px 18px;
+        border-radius: 999px;
+        cursor: pointer;
+        font-family: "DM Sans", sans-serif;
+        font-size: 0.85rem;
+        transition: all 0.2s;
+      }
+      .nav-btn:hover,
+      .nav-btn.active {
+        background: var(--accent);
+        color: #000;
+        border-color: var(--accent);
+      }
+
+      .glass-card {
+        background: var(--glass);
+        backdrop-filter: blur(24px);
+        border: 1px solid var(--border);
+        border-radius: 24px;
+        padding: 32px;
+        width: 100%;
+        max-width: 480px;
+      }
+      .cam-wrap {
+        position: relative;
+        width: 100%;
+        aspect-ratio: 4/3;
+        border-radius: 16px;
+        overflow: hidden;
+        background: #000;
+        border: 1px solid var(--border);
+      }
+      .cam-wrap video,
+      .cam-wrap canvas {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
+      .cam-wrap canvas {
+        pointer-events: none;
+      }
+      .scan-ring {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        pointer-events: none;
+      }
+      .scan-ring::before {
+        content: "";
+        width: 55%;
+        aspect-ratio: 1;
+        border: 2px solid var(--accent);
+        border-radius: 50%;
+        animation: pulse 2s ease-in-out infinite;
+        box-shadow: 0 0 30px rgba(0, 245, 196, 0.3);
+      }
+      @keyframes pulse {
+        0%,
+        100% {
+          opacity: 0.5;
+          transform: scale(1);
+        }
+        50% {
+          opacity: 1;
+          transform: scale(1.05);
+        }
+      }
+
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        padding: 14px 28px;
+        border-radius: 999px;
+        font-family: "DM Sans", sans-serif;
+        font-weight: 500;
+        font-size: 0.95rem;
+        cursor: pointer;
+        border: none;
+        transition: all 0.2s;
+        width: 100%;
+      }
+      .btn-primary {
+        background: var(--accent);
+        color: #000;
+        box-shadow: 0 0 24px rgba(0, 245, 196, 0.25);
+      }
+      .btn-primary:hover {
+        box-shadow: 0 0 40px rgba(0, 245, 196, 0.45);
+        transform: translateY(-1px);
+      }
+      .btn-primary:disabled {
+        opacity: 0.4;
+        cursor: not-allowed;
+        transform: none;
+      }
+      .btn-secondary {
+        background: var(--surface2);
+        color: var(--text);
+        border: 1px solid var(--border);
+      }
+      .btn-secondary:hover {
+        background: var(--surface);
+        border-color: var(--accent);
+      }
+      .btn-danger {
+        background: var(--danger);
+        color: #fff;
+      }
+
+      .form-group {
+        margin-bottom: 16px;
+      }
+      label {
+        display: block;
+        font-size: 0.8rem;
+        color: var(--muted);
+        margin-bottom: 6px;
+        letter-spacing: 0.5px;
+        text-transform: uppercase;
+      }
+      input[type="text"],
+      input[type="tel"],
+      input[type="email"] {
+        width: 100%;
+        padding: 12px 16px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        color: var(--text);
+        font-family: "DM Sans", sans-serif;
+        font-size: 0.95rem;
+        transition: border-color 0.2s;
+        outline: none;
+      }
+      input:focus {
+        border-color: var(--accent);
+      }
+
+      .status {
+        font-size: 0.85rem;
+        text-align: center;
+        padding: 10px;
+        border-radius: 10px;
+        margin-top: 12px;
+      }
+      .status.info {
+        background: rgba(0, 245, 196, 0.08);
+        color: var(--accent);
+      }
+      .status.error {
+        background: rgba(255, 77, 109, 0.1);
+        color: var(--danger);
+      }
+      .status.success {
+        background: rgba(0, 245, 196, 0.12);
+        color: var(--accent);
+      }
+      .status.warn {
+        background: rgba(255, 200, 0, 0.1);
+        color: #ffc800;
+      }
+
+      h1 {
+        font-family: "Syne", sans-serif;
+        font-weight: 800;
+        font-size: clamp(1.8rem, 5vw, 2.6rem);
+        line-height: 1.1;
+        margin-bottom: 8px;
+      }
+      h2 {
+        font-family: "Syne", sans-serif;
+        font-weight: 700;
+        font-size: 1.3rem;
+        margin-bottom: 20px;
+      }
+      .subtitle {
+        color: var(--muted);
+        font-size: 0.95rem;
+        margin-bottom: 28px;
+      }
+
+      .tabs {
+        display: flex;
+        gap: 8px;
+        margin-bottom: 24px;
+      }
+      .tab {
+        flex: 1;
+        padding: 10px;
+        border-radius: 12px;
+        text-align: center;
+        cursor: pointer;
+        border: 1px solid var(--border);
+        background: var(--surface);
+        font-size: 0.85rem;
+        transition: all 0.2s;
+      }
+      .tab.active {
+        background: var(--accent);
+        color: #000;
+        border-color: var(--accent);
+        font-weight: 600;
+      }
+
+      .profile-card {
+        background: var(--glass);
+        backdrop-filter: blur(24px);
+        border: 1px solid var(--border);
+        border-radius: 24px;
+        padding: 28px;
+        width: 100%;
+        max-width: 420px;
+        animation: popIn 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+      }
+      @keyframes popIn {
+        from {
+          opacity: 0;
+          transform: scale(0.9);
+        }
+        to {
+          opacity: 1;
+          transform: scale(1);
+        }
+      }
+      .profile-avatar {
+        width: 80px;
+        height: 80px;
+        border-radius: 50%;
+        background: linear-gradient(135deg, var(--accent), var(--accent2));
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-family: "Syne", sans-serif;
+        font-size: 2rem;
+        font-weight: 800;
+        margin-bottom: 16px;
+        border: 3px solid var(--border);
+      }
+      .profile-name {
+        font-family: "Syne", sans-serif;
+        font-size: 1.5rem;
+        font-weight: 700;
+        margin-bottom: 4px;
+      }
+      .social-links {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        margin-top: 20px;
+      }
+      .social-link {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 12px 16px;
+        border-radius: 12px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        text-decoration: none;
+        color: var(--text);
+        transition: all 0.2s;
+        font-size: 0.9rem;
+      }
+      .social-link:hover {
+        background: var(--surface2);
+        border-color: var(--accent);
+      }
+      .social-icon {
+        width: 20px;
+        text-align: center;
+        font-size: 1rem;
+      }
+
+      .match-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        background: rgba(0, 245, 196, 0.15);
+        color: var(--accent);
+        padding: 4px 12px;
+        border-radius: 999px;
+        font-size: 0.8rem;
+        font-weight: 600;
+        margin-bottom: 12px;
+      }
+
+      .stats-row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+        margin-bottom: 20px;
+      }
+      .stat-card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 18px;
+        text-align: center;
+      }
+      .stat-val {
+        font-family: "Syne", sans-serif;
+        font-size: 2rem;
+        font-weight: 800;
+        color: var(--accent);
+      }
+      .stat-lbl {
+        font-size: 0.75rem;
+        color: var(--muted);
+        margin-top: 4px;
+      }
+
+      .scroll-form {
+        max-height: 55vh;
+        overflow-y: auto;
+        padding-right: 4px;
+      }
+      .scroll-form::-webkit-scrollbar {
+        width: 4px;
+      }
+      .scroll-form::-webkit-scrollbar-thumb {
+        background: var(--border);
+        border-radius: 2px;
+      }
+
+      .divider {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin: 16px 0;
+      }
+      .divider::before,
+      .divider::after {
+        content: "";
+        flex: 1;
+        height: 1px;
+        background: var(--border);
+      }
+      .divider span {
+        font-size: 0.75rem;
+        color: var(--muted);
+        white-space: nowrap;
+      }
+
+      .upload-area {
+        border: 2px dashed var(--border);
+        border-radius: 16px;
+        padding: 32px;
+        text-align: center;
+        cursor: pointer;
+        transition:
+          border-color 0.2s,
+          background 0.2s;
+        position: relative;
+      }
+      .upload-area:hover {
+        border-color: var(--accent);
+        background: rgba(0, 245, 196, 0.03);
+      }
+      .upload-area input {
+        position: absolute;
+        inset: 0;
+        opacity: 0;
+        cursor: pointer;
+      }
+      .upload-icon {
+        font-size: 2rem;
+        margin-bottom: 8px;
+      }
+      .upload-hint {
+        color: var(--muted);
+        font-size: 0.85rem;
+      }
+
+      .section-title {
+        font-size: 0.7rem;
+        text-transform: uppercase;
+        letter-spacing: 1.5px;
+        color: var(--muted);
+        margin-bottom: 10px;
+      }
+      .dashboard-wrap {
+        width: 100%;
+        max-width: 500px;
+      }
+
+      /* Firebase badge */
+      .firebase-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        background: rgba(255, 160, 0, 0.1);
+        color: #ffa000;
+        padding: 4px 12px;
+        border-radius: 999px;
+        font-size: 0.75rem;
+        font-weight: 600;
+        margin-bottom: 16px;
+      }
+
+      .hidden {
+        display: none !important;
+      }
+      .mt12 {
+        margin-top: 12px;
+      }
+      .mt20 {
+        margin-top: 20px;
+      }
+      .text-center {
+        text-align: center;
+      }
+
+      @media (max-width: 480px) {
+        .page {
+          padding: 16px;
+          padding-top: 80px;
+        }
+        .glass-card {
+          padding: 20px;
+          border-radius: 18px;
+        }
+        nav {
+          padding: 12px 16px;
+        }
+        .nav-btn {
+          padding: 7px 14px;
+          font-size: 0.8rem;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="grid-overlay"></div>
+
+    <!-- NAV -->
+    <nav>
+      <div class="logo">
+        Face<span>Link</span>
+        <span style="font-size: 0.7rem; color: var(--muted); font-weight: 400"
+          >🔥 Firebase</span
+        >
+      </div>
+      <div class="nav-links">
+        <button class="nav-btn" onclick="showPage('landing')">მთავარი</button>
+        <button class="nav-btn" onclick="showPage('scan')">სკანირება</button>
+        <button class="nav-btn" onclick="showPage('dashboard')">პროფილი</button>
+      </div>
+    </nav>
+
+    <!-- ========== LANDING ========== -->
+    <div id="page-landing" class="page active" style="padding-top: 80px">
+      <div style="text-align: center; margin-bottom: 32px">
+        <h1>
+          სახის ამოცნობა<br /><span style="color: var(--accent)">ღრუბელში</span>
+        </h1>
+        <p class="subtitle">ყველა მოწყობილობა — ერთი საერთო ბაზა 🔥</p>
+      </div>
+
+      <div class="glass-card">
+        <div class="firebase-badge">🔥 Firebase Firestore — რეალური ბაზა</div>
+        <div class="tabs">
+          <div
+            class="tab active"
+            id="tab-login"
+            onclick="switchAuthTab('login')"
+          >
+            შესვლა
+          </div>
+          <div
+            class="tab"
+            id="tab-register"
+            onclick="switchAuthTab('register')"
+          >
+            რეგისტრაცია
+          </div>
+        </div>
+
+        <div class="cam-wrap" id="authCamWrap">
+          <video id="authVideo" autoplay muted playsinline></video>
+          <canvas id="authCanvas"></canvas>
+          <div class="scan-ring"></div>
+        </div>
+
+        <div id="loginPanel">
+          <div id="loginStatus" class="status info mt12">
+            ⏳ AI მოდელები + Firebase იტვირთება…
+          </div>
+          <button
+            class="btn btn-primary mt12"
+            id="loginBtn"
+            onclick="tryLogin()"
+            disabled
+          >
+            🔍 სახით შესვლა
+          </button>
+        </div>
+
+        <div id="registerPanel" class="hidden">
+          <div id="captureStatus" class="status warn mt12">📸 გადაიღე სახე</div>
+          <button class="btn btn-secondary mt12" onclick="captureFaceForReg()">
+            📸 სახის გადაღება
+          </button>
+          <div id="regForm" class="hidden mt12">
+            <div class="divider"><span>შეავსე პროფილი</span></div>
+            <div class="scroll-form">
+              <div class="form-group">
+                <label>სახელი *</label
+                ><input type="text" id="regName" placeholder="გიორგი" />
+              </div>
+              <div class="form-group">
+                <label>გვარი *</label
+                ><input type="text" id="regSurname" placeholder="ბერიძე" />
+              </div>
+              <div class="form-group">
+                <label>Instagram</label
+                ><input type="text" id="regInsta" placeholder="@username" />
+              </div>
+              <div class="form-group">
+                <label>Facebook</label
+                ><input
+                  type="text"
+                  id="regFacebook"
+                  placeholder="fb.com/username"
+                />
+              </div>
+              <div class="form-group">
+                <label>ტელეფონი</label
+                ><input
+                  type="tel"
+                  id="regPhone"
+                  placeholder="+995 5XX XXX XXX"
+                />
+              </div>
+              <div class="form-group">
+                <label>Gmail</label
+                ><input
+                  type="email"
+                  id="regEmail"
+                  placeholder="email@gmail.com"
+                />
+              </div>
+            </div>
+            <div id="regStatus" class="status info hidden"></div>
+            <button class="btn btn-primary mt12" onclick="registerUser()">
+              ✅ რეგისტრაცია
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========== SCAN ========== -->
+    <div id="page-scan" class="page" style="padding-top: 80px">
+      <div style="text-align: center; margin-bottom: 28px">
+        <h1>ადამიანის<br /><span style="color: var(--accent)">პოვნა</span></h1>
+        <p class="subtitle">კამერა ან ფოტო — შედარება Firebase ბაზასთან</p>
+      </div>
+
+      <div class="glass-card">
+        <div class="tabs">
+          <div
+            class="tab active"
+            id="tab-cam-scan"
+            onclick="switchScanTab('camera')"
+          >
+            📷 კამერა
+          </div>
+          <div
+            class="tab"
+            id="tab-upload-scan"
+            onclick="switchScanTab('upload')"
+          >
+            🖼️ ფოტო
+          </div>
+        </div>
+
+        <div id="scanCamPanel">
+          <div class="cam-wrap">
+            <video id="scanVideo" autoplay muted playsinline></video>
+            <canvas id="scanCanvas"></canvas>
+            <div class="scan-ring"></div>
+          </div>
+          <div id="scanCamStatus" class="status info mt12">
+            ⏳ კამერა იტვირთება…
+          </div>
+          <button class="btn btn-primary mt12" onclick="scanFromCamera()">
+            🔍 სკანირება
+          </button>
+        </div>
+
+        <div id="scanUploadPanel" class="hidden">
+          <div class="upload-area">
+            <input
+              type="file"
+              id="uploadInput"
+              accept="image/*"
+              onchange="handleUpload(event)"
+            />
+            <div class="upload-icon">📤</div>
+            <div style="font-weight: 600; margin-bottom: 4px">ფოტო ატვირთე</div>
+            <div class="upload-hint">JPG, PNG, WEBP</div>
+          </div>
+          <div id="uploadStatus" class="status info mt12 hidden"></div>
+        </div>
+      </div>
+
+      <div id="scanResult" class="mt20 hidden"></div>
+    </div>
+
+    <!-- ========== DASHBOARD ========== -->
+    <div id="page-dashboard" class="page" style="padding-top: 80px">
+      <div class="dashboard-wrap">
+        <h2>👤 ჩემი პროფილი</h2>
+        <div class="glass-card" id="dashProfile">
+          <div class="text-center" style="color: var(--muted); padding: 20px">
+            ⚠️ გთხოვ, გაიარე ავტორიზაცია
+          </div>
+        </div>
+        <div class="mt12">
+          <button class="btn btn-danger" onclick="logout()">🚪 გამოსვლა</button>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      // ============================================================
+      // FACELINK — Firebase Firestore Version
+      // ============================================================
+
+      const SESSION_KEY = "facelink_session";
+      const MODELS_URL =
+        "https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.12/model";
+
+      let modelsLoaded = false;
+      let firebaseReady = false;
+      let capturedDescriptor = null;
+      let authMode = "login";
+      let authStream = null;
+      let scanStream = null;
+      let autoScanTimer = null;
+
+      // ── Session (localStorage — მხოლოდ ლოგინ სესიისთვის) ──────
+      function getSession() {
+        try {
+          return JSON.parse(localStorage.getItem(SESSION_KEY));
+        } catch {
+          return null;
+        }
+      }
+      function setSession(u) {
+        localStorage.setItem(SESSION_KEY, JSON.stringify(u));
+      }
+      function clearSession() {
+        localStorage.removeItem(SESSION_KEY);
+      }
+
+      // ── Firebase wrappers ──────────────────────────────────────
+      // Firebase SDK იტვირთება type="module" სკრიპტში (ზემოთ)
+      // window.dbSaveUser / window.dbGetUsers ხელმისაწვდომია
+      async function saveUser(user) {
+        // 🔥 Firebase Firestore — ინახება ღრუბელში, ყველა მოწყობილობიდან ხილული
+        await window.dbSaveUser(user);
+      }
+      async function getAllUsers() {
+        // 🔥 Firebase-დან წამოდის ყველა დარეგისტრირებული მომხმარებელი
+        return await window.dbGetUsers();
+      }
+
+      // ── Face matching ──────────────────────────────────────────
+      function euclideanDist(d1, d2) {
+        let s = 0;
+        for (let i = 0; i < d1.length; i++) s += (d1[i] - d2[i]) ** 2;
+        return Math.sqrt(s);
+      }
+      function descToArr(d) {
+        return Array.from(d);
+      }
+      function arrToDesc(a) {
+        return new Float32Array(a);
+      }
+
+      async function findMatch(descriptor, threshold = 0.38) {
+        const users = await getAllUsers();
+        let best = null,
+          bestDist = Infinity;
+        for (const u of users) {
+          const d = arrToDesc(u.descriptor);
+          const dist = euclideanDist(descriptor, d);
+          if (dist < bestDist) {
+            bestDist = dist;
+            best = u;
+          }
+        }
+        // 🔒 strict matching - require high confidence
+        if (best && bestDist < threshold)
+          return {
+            ...best,
+            matchScore: Math.round((1 - bestDist) * 100),
+            distance: bestDist,
+          };
+        return null;
+      }
+
+      // ── Models ────────────────────────────────────────────────
+      async function loadModels() {
+        setStatus("loginStatus", "⏳ AI მოდელები იტვირთება…", "info");
+        try {
+          await Promise.all([
+            faceapi.nets.tinyFaceDetector.loadFromUri(MODELS_URL),
+            faceapi.nets.faceLandmark68TinyNet.loadFromUri(MODELS_URL),
+            faceapi.nets.faceRecognitionNet.loadFromUri(MODELS_URL),
+          ]);
+          modelsLoaded = true;
+          setStatus(
+            "loginStatus",
+            "✅ მზადაა! სახე კამერაში მოათავსე",
+            "success",
+          );
+          document.getElementById("loginBtn").disabled = false;
+          startAutoScan();
+        } catch (e) {
+          setStatus(
+            "loginStatus",
+            "❌ მოდელები ვერ ჩაიტვირთა. შეამოწმე ინტერნეტი.",
+            "error",
+          );
+          console.error(e);
+        }
+      }
+
+      // ── Camera ────────────────────────────────────────────────
+      async function startCamera(videoEl) {
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({
+            video: {
+              facingMode: "user",
+              width: { ideal: 640 },
+              height: { ideal: 480 },
+            },
+          });
+          videoEl.srcObject = stream;
+          return stream;
+        } catch (e) {
+          console.error("Camera:", e);
+          return null;
+        }
+      }
+      function stopStream(s) {
+        if (s) s.getTracks().forEach((t) => t.stop());
+      }
+
+      async function detectFaceInVideo(videoEl, canvasEl) {
+        if (!modelsLoaded || videoEl.readyState < 2) return null;
+        const opts = new faceapi.TinyFaceDetectorOptions({
+          inputSize: 416,
+          scoreThreshold: 0.65, // 🔒 strict - prevent false matches
+        });
+        const result = await faceapi
+          .detectSingleFace(videoEl, opts)
+          .withFaceLandmarks(true)
+          .withFaceDescriptor();
+        if (result) {
+          canvasEl.width = videoEl.videoWidth;
+          canvasEl.height = videoEl.videoHeight;
+          const ctx = canvasEl.getContext("2d");
+          ctx.clearRect(0, 0, canvasEl.width, canvasEl.height);
+          const b = result.detection.box;
+          // ✅ show confidence level
+          const confidence = Math.round(result.detection.score * 100);
+          ctx.strokeStyle = confidence > 80 ? "#00f5c4" : "#ffc800";
+          ctx.lineWidth = 3;
+          ctx.shadowColor = ctx.strokeStyle;
+          ctx.shadowBlur = 15;
+          ctx.strokeRect(b.x, b.y, b.width, b.height);
+
+          // 🔥 draw facial landmarks (68 points)
+          const landmarks = result.landmarks.positions;
+          ctx.fillStyle = ctx.strokeStyle;
+          landmarks.forEach((pt) => {
+            ctx.beginPath();
+            ctx.arc(pt.x, pt.y, 2, 0, Math.PI * 2);
+            ctx.fill();
+          });
+
+          // draw confidence text
+          ctx.font = "bold 16px sans-serif";
+          ctx.fillText(`${confidence}%`, b.x + 8, b.y - 8);
+          ctx.shadowBlur = 0;
+        }
+        return result;
+      }
+
+      // 🔥 Head pose estimation from landmarks (0-68)
+      function estimateHeadPose(landmarks) {
+        // landmark indices:
+        // 33-35: nose top to bridge
+        // 30: nose bottom
+        // 0: left face edge, 16: right face edge
+        // 36-41: left eye, 42-47: right eye
+
+        const nose = landmarks[30];
+        const leftEye = landmarks[36];
+        const rightEye = landmarks[45];
+        const chin = landmarks[8];
+        const leftFace = landmarks[0];
+        const rightFace = landmarks[16];
+
+        // Calculate yaw (left-right rotation)
+        const faceWidth = rightFace.x - leftFace.x;
+        const noseX = nose.x - leftFace.x;
+        const yaw = (noseX / faceWidth - 0.5) * 180; // -90 to +90 degrees
+
+        // Calculate pitch (up-down rotation)
+        const eyeY = (leftEye.y + rightEye.y) / 2;
+        const faceHeight = Math.max(chin.y - eyeY, 1);
+        const pitch = ((eyeY - nose.y) / faceHeight) * 90; // -90 to +90 degrees
+
+        // Calculate roll (head tilt)
+        const eyeDx = rightEye.x - leftEye.x;
+        const eyeDy = rightEye.y - leftEye.y;
+        const roll = Math.atan2(eyeDy, eyeDx) * (180 / Math.PI);
+
+        return { yaw, pitch, roll };
+      }
+
+      // 🔥 Validate head pose matches the required step
+      function validateHeadPose(landmarks, stepIndex) {
+        try {
+          const pose = estimateHeadPose(landmarks);
+
+          let isValid = false;
+          let reason = "";
+
+          // step 0: front, 1: left, 2: right, 3: up, 4: smile (any pose ok)
+          if (stepIndex === 0) {
+            // Front: yaw near 0, pitch between -20 and +10
+            isValid =
+              Math.abs(pose.yaw) < 30 && pose.pitch > -20 && pose.pitch < 10;
+            reason = `Front (Yaw: ${pose.yaw.toFixed(1)}°, Pitch: ${pose.pitch.toFixed(1)}°)`;
+          } else if (stepIndex === 1) {
+            // Left: yaw < -20 degrees
+            isValid = pose.yaw < -20;
+            reason = `Left (Yaw: ${pose.yaw.toFixed(1)}° - needs < -20°)`;
+          } else if (stepIndex === 2) {
+            // Right: yaw > 20 degrees
+            isValid = pose.yaw > 20;
+            reason = `Right (Yaw: ${pose.yaw.toFixed(1)}° - needs > 20°)`;
+          } else if (stepIndex === 3) {
+            // Up: pitch > 15 degrees
+            isValid = pose.pitch > 15;
+            reason = `Up (Pitch: ${pose.pitch.toFixed(1)}° - needs > 15°)`;
+          } else if (stepIndex === 4) {
+            // Smile: any pose ok
+            isValid = true;
+            reason = `Smile (Yaw: ${pose.yaw.toFixed(1)}°, Pitch: ${pose.pitch.toFixed(1)}°)`;
+          }
+
+          console.log(
+            `%c[Pose ${stepIndex}] ${reason} → ${isValid ? "✅ VALID" : "❌ INVALID"}`,
+            isValid
+              ? "color: #00f5c4; font-weight: bold;"
+              : "color: #ff4d6d; font-weight: bold;",
+          );
+
+          return isValid;
+        } catch (e) {
+          console.error("Head pose validation error:", e);
+          // fallback: accept if we can detect face
+          return true;
+        }
+      }
+
+      // 🔥 Multi-frame face detection with interactive guidance
+      async function captureMultipleFaceFrames(
+        videoEl,
+        canvasEl,
+        statusElementId = "captureStatus",
+      ) {
+        const steps = [
+          { text: "📍 კამერის წინ სახე (სწორი პოზიცია)", icon: "📍" },
+          { text: "⬅️ ახლა მარცხნივ გახედე (30°)", icon: "⬅️" },
+          { text: "➡️ ახლა მარჯვნივ გახედე (30°)", icon: "➡️" },
+          { text: "⬆️ ახლა ზემოთ გახედე", icon: "⬆️" },
+          { text: "😊 გაიღიმე! (ბუნებრივი იღიმა)", icon: "😊" },
+        ];
+
+        const frames = [];
+
+        console.log(
+          "%c🔥 დაიწყო სახის დაპიქსირება - 5 ნაბიჯი",
+          "color: #00f5c4; font-size: 16px; font-weight: bold;",
+        );
+
+        for (let stepIndex = 0; stepIndex < steps.length; stepIndex++) {
+          const step = steps[stepIndex];
+          console.log(
+            `%c\n📌 ნაბიჯი ${stepIndex + 1}/5: ${step.text}`,
+            "color: #7b61ff; font-size: 14px; font-weight: bold;",
+          );
+          setStatus(statusElementId, `${step.icon} ${step.text}`, "info");
+
+          let capturedInStep = 0;
+          let attemptCount = 0;
+          const maxAttempts = 30; // max 30 attempts per step (~9 seconds)
+
+          // keep trying until we get 2 good frames
+          while (capturedInStep < 2 && attemptCount < maxAttempts) {
+            const result = await detectFaceInVideo(videoEl, canvasEl);
+            attemptCount++;
+
+            if (result && result.landmarks) {
+              // Try validation but be more lenient
+              let isValid = false;
+              try {
+                isValid = validateHeadPose(
+                  result.landmarks.positions,
+                  stepIndex,
+                );
+              } catch (e) {
+                console.warn(
+                  "Pose validation error, accepting frame anyway",
+                  e,
+                );
+                isValid = true; // fallback
+              }
+
+              if (isValid) {
+                frames.push(result);
+                capturedInStep++;
+                console.log(
+                  `%c✅ ფრეიმი ${capturedInStep}/2 დაპიქსირდა (ცდა ${attemptCount})`,
+                  "color: #00f5c4; font-weight: bold;",
+                );
+                console.log(
+                  `   Descriptor: [${result.descriptor
+                    .slice(0, 5)
+                    .map((v) => v.toFixed(3))
+                    .join(", ")}...] (length: ${result.descriptor.length})`,
+                );
+                setStatus(
+                  statusElementId,
+                  `${step.icon} ${step.text}\n✅ ${capturedInStep}/2 კარგი ფრეიმი (${attemptCount} სცადე)`,
+                  "success",
+                );
+              } else {
+                // Show lighter warning - not as aggressive
+                if (attemptCount % 3 === 0) {
+                  console.log(
+                    `%c❌ ცდა ${attemptCount} - პოზიცია არ არის სწორი`,
+                    "color: #ffc800;",
+                  );
+                  setStatus(
+                    statusElementId,
+                    `${step.icon} ${step.text}\n⏳ თავის პოზიცია... (${attemptCount} ცდა)`,
+                    "warn",
+                  );
+                }
+              }
+            } else {
+              if (attemptCount % 3 === 0) {
+                setStatus(
+                  statusElementId,
+                  `${step.icon} ${step.text}\n⏳ სახე ვეძებ... (${attemptCount} ცდა)`,
+                  "info",
+                );
+              }
+            }
+            await new Promise((r) => setTimeout(r, 300));
+          }
+
+          if (capturedInStep < 2) {
+            console.warn(
+              `⚠️ ნაბიჯი ${stepIndex + 1}: მხოლოდ ${capturedInStep}/2 ფრეიმი (${attemptCount} ცდა)`,
+            );
+            setStatus(
+              statusElementId,
+              `⚠️ მხოლოდ ${capturedInStep}/2 ფრეიმი "${step.text}" პოზიციაში (${attemptCount} სცადე). კიდევ დაძრა კამერა?`,
+              "warn",
+            );
+            // 🔄 Allow to continue even if not perfect - user might help
+            await new Promise((r) => setTimeout(r, 2000));
+          } else {
+            console.log(
+              `%c✅ ნაბიჯი ${stepIndex + 1} დასრულდა - 2 ფრეიმი დაპიქსირდა`,
+              "color: #00f5c4; font-weight: bold;",
+            );
+          }
+
+          // show confirmation
+          setStatus(
+            statusElementId,
+            `✅ ${step.text.replace("📍 ", "").replace("ახლა ", "").replace("⬅️ ", "").replace("➡️ ", "").replace("⬆️ ", "")} - შესანიშნავი! ➡️`,
+            "success",
+          );
+          await new Promise((r) => setTimeout(r, 1000));
+        }
+
+        if (frames.length === 0) {
+          console.error("❌ სახე საერთოდ ვერ მივიღე!");
+          setStatus(
+            statusElementId,
+            "❌ სახე საერთოდ ვერ მივიღე. კამერა შემოწმე!",
+            "error",
+          );
+          return null;
+        }
+
+        // average the descriptors for more stable matching
+        const avgDescriptor = new Float32Array(128);
+        for (let i = 0; i < 128; i++) {
+          let sum = 0;
+          for (const f of frames) sum += f.descriptor[i];
+          avgDescriptor[i] = sum / frames.length;
+        }
+
+        console.log(
+          `%c✅ დაპიქსირდა ${frames.length} ფრეიმი - ახლა ისინი გაშუაერთული`,
+          "color: #00f5c4; font-size: 14px; font-weight: bold;",
+        );
+        console.log(
+          `   საშუაო Descriptor: [${avgDescriptor
+            .slice(0, 5)
+            .map((v) => v.toFixed(3))
+            .join(", ")}...] (length: ${avgDescriptor.length})`,
+        );
+        return { descriptor: avgDescriptor, frames: frames.length };
+      }
+
+      // ── Auto-scan ─────────────────────────────────────────────
+      function startAutoScan() {
+        if (authMode !== "login") return;
+        clearInterval(autoScanTimer);
+        autoScanTimer = setInterval(async () => {
+          if (authMode !== "login" || !modelsLoaded) return;
+          const v = document.getElementById("authVideo");
+          const c = document.getElementById("authCanvas");
+          const r = await detectFaceInVideo(v, c);
+          if (r) {
+            setStatus(
+              "loginStatus",
+              "👁️ სახე ნაპოვნია — Firebase-ში შედარება…",
+              "info",
+            );
+            const match = await findMatch(r.descriptor);
+            if (match) {
+              clearInterval(autoScanTimer);
+              setSession(match);
+              setStatus(
+                "loginStatus",
+                `✅ გამარჯობა, ${match.name}!`,
+                "success",
+              );
+              setTimeout(() => {
+                showPage("dashboard");
+                renderDashboard();
+              }, 1200);
+            }
+          }
+        }, 1800);
+      }
+
+      // ── Login ─────────────────────────────────────────────────
+      async function tryLogin() {
+        if (!modelsLoaded) return;
+        clearInterval(autoScanTimer);
+        setStatus(
+          "loginStatus",
+          "🔍 დაიწყო სახის ავტენტიკაცია - გახედე ყველა მხრიდან!",
+          "info",
+        );
+        const v = document.getElementById("authVideo");
+        const c = document.getElementById("authCanvas");
+
+        // 🔥 multi-frame detection with guidance
+        const result = await captureMultipleFaceFrames(v, c, "loginStatus");
+        if (!result) {
+          setStatus(
+            "loginStatus",
+            "😐 სახე ვერ ვიპოვე. რომელი კუთხიდან მიდხვარ?",
+            "error",
+          );
+          startAutoScan();
+          return;
+        }
+        setStatus("loginStatus", "🔥 ბაზაში ძებნა - მოიცადე...🔍", "info");
+        const match = await findMatch(result.descriptor);
+        if (match) {
+          setSession(match);
+          setStatus(
+            "loginStatus",
+            `✅ მომხმარებელი ნაპოვნია! გამარჯობა, ${match.name}!`,
+            "success",
+          );
+          setTimeout(() => {
+            showPage("dashboard");
+            renderDashboard();
+          }, 1000);
+        } else {
+          setStatus(
+            "loginStatus",
+            "🚫 მომხმარებელი ვერ მოიძებნა ❌ - დარეგისტრირდი!",
+            "warn",
+          );
+          startAutoScan();
+        }
+      }
+
+      // ── Register ──────────────────────────────────────────────
+      async function captureFaceForReg() {
+        if (!modelsLoaded) {
+          setStatus("captureStatus", "⏳ AI ჯერ არ ჩაიტვირთა", "warn");
+          return;
+        }
+        setStatus(
+          "captureStatus",
+          "🔍 დაიწყო სახის გაკეთილიკი - ყველა მხრიდან!",
+          "info",
+        );
+        const v = document.getElementById("authVideo");
+        const c = document.getElementById("authCanvas");
+
+        // 🔥 capture with interactive guidance
+        const result = await captureMultipleFaceFrames(v, c, "captureStatus");
+        if (!result) {
+          setStatus(
+            "captureStatus",
+            "😐 სახე ვერ ვიპოვე. კამერა კარგადაა ნახედ თუ?",
+            "error",
+          );
+          return;
+        }
+        capturedDescriptor = result.descriptor;
+        setStatus(
+          "captureStatus",
+          `✅ სახე 100% დაფიქსირდა (${result.frames} ფრეიმი)! ახლა შეავსე ფორმა →`,
+          "success",
+        );
+        document.getElementById("regForm").classList.remove("hidden");
+      }
+
+      async function registerUser() {
+        if (!capturedDescriptor) {
+          alert("გადაიღე სახე ჯერ!");
+          return;
+        }
+        const name = document.getElementById("regName").value.trim();
+        const surname = document.getElementById("regSurname").value.trim();
+        if (!name || !surname) {
+          alert("სახელი და გვარი სავალდებულოა!");
+          return;
+        }
+
+        const regBtn = document.querySelector("#regForm .btn-primary");
+        regBtn.disabled = true;
+        regBtn.textContent = "⏳ ინახება Firebase-ში…";
+
+        const user = {
+          name,
+          surname,
+          instagram: document.getElementById("regInsta").value.trim(),
+          facebook: document.getElementById("regFacebook").value.trim(),
+          phone: document.getElementById("regPhone").value.trim(),
+          email: document.getElementById("regEmail").value.trim(),
+          descriptor: descToArr(capturedDescriptor), // Float32Array → Array (JSON-safe)
+          createdAt: new Date().toISOString(),
+        };
+
+        console.log(
+          "%c📝 რეგისტრაცია დაიწყო",
+          "color: #7b61ff; font-size: 14px; font-weight: bold;",
+        );
+        console.log("მომხმარებელი:", {
+          name: user.name,
+          surname: user.surname,
+          instagram: user.instagram || "—",
+          facebook: user.facebook || "—",
+          phone: user.phone || "—",
+          email: user.email || "—",
+        });
+        console.log(
+          `Descriptor Array: [${user.descriptor
+            .slice(0, 5)
+            .map((v) => v.toFixed(3))
+            .join(", ")}...] (length: ${user.descriptor.length})`,
+        );
+
+        try {
+          // 🔥 Firebase Firestore-ში შენახვა
+          console.log("🔥 Firebase-ში შენახვა დაიწყო...");
+          await saveUser(user);
+          console.log(
+            "%c✅ Firebase-ში წარმატებით შენახული!",
+            "color: #00f5c4; font-weight: bold;",
+          );
+
+          setSession({ ...user, id: Date.now().toString() });
+          capturedDescriptor = null;
+          console.log(
+            "%c🎉 რეგისტრაცია დასრულდა!",
+            "color: #00f5c4; font-size: 14px; font-weight: bold;",
+          );
+
+          showPage("dashboard");
+          renderDashboard();
+        } catch (e) {
+          regBtn.disabled = false;
+          regBtn.textContent = "✅ რეგისტრაცია";
+          console.error(
+            "%c❌ რეგისტრაციის შეცდომა:",
+            "color: #ff4d6d; font-weight: bold;",
+            e,
+          );
+          alert(
+            "Firebase შეცდომა: " +
+              e.message +
+              "\n\nდარწმუნდი, რომ კონფიგი სწორად ჩასვი!",
+          );
+          console.error(e);
+        }
+      }
+
+      // ── Logout ────────────────────────────────────────────────
+      function logout() {
+        clearSession();
+        switchAuthTab("login");
+        showPage("landing");
+      }
+
+      // ── Scan Camera ───────────────────────────────────────────
+      async function scanFromCamera() {
+        if (!modelsLoaded) {
+          setStatus("scanCamStatus", "⏳ AI ჯერ არ ჩაიტვირთა", "warn");
+          return;
+        }
+        setStatus(
+          "scanCamStatus",
+          "🔍 დაიწყო სახის სკანირება - გახედე ყველა მხრიდან!",
+          "info",
+        );
+        const v = document.getElementById("scanVideo");
+        const c = document.getElementById("scanCanvas");
+
+        // 🔥 multi-frame detection for better accuracy
+        const result = await captureMultipleFaceFrames(v, c, "scanCamStatus");
+        if (!result) {
+          setStatus(
+            "scanCamStatus",
+            "😐 სახე ვერ ვიპოვე - კამერა კარგადაა ნახედ?",
+            "error",
+          );
+          return;
+        }
+        setStatus("scanCamStatus", "🔥 ბაზაში ძებნა - მოიცადე...🔍", "info");
+        const match = await findMatch(result.descriptor);
+        showMatchResult(match);
+        setStatus(
+          "scanCamStatus",
+          match
+            ? `✅ მომხმარებელი ნაპოვნია! ${match.name} ${match.surname}`
+            : "🚫 მომხმარებელი ვერ მოიძებნა - რეგისტრაციაში არ არის",
+          match ? "success" : "error",
+        );
+      }
+
+      // ── Scan Upload ───────────────────────────────────────────
+      async function handleUpload(event) {
+        const file = event.target.files[0];
+        if (!file || !modelsLoaded) return;
+        showUploadStatus("⏳ ფოტო მუშავდება…", "info");
+        const img = await faceapi.bufferToImage(file);
+        const opts = new faceapi.TinyFaceDetectorOptions({
+          inputSize: 416,
+          scoreThreshold: 0.65, // 🔒 strict
+        });
+        const r = await faceapi
+          .detectSingleFace(img, opts)
+          .withFaceLandmarks(true)
+          .withFaceDescriptor();
+        if (!r) {
+          showUploadStatus(
+            "😐 ფოტოში სახე ვერ ვიპოვე (ან ძალიან დაბნეული)",
+            "error",
+          );
+          return;
+        }
+        showUploadStatus("🔥 ბაზაში ძებნა - მოიცადე...🔍", "info");
+        const match = await findMatch(r.descriptor);
+        showMatchResult(match);
+        showUploadStatus(
+          match
+            ? `✅ მომხმარებელი ნაპოვნია! ${match.name} ${match.surname}`
+            : "🚫 მომხმარებელი ვერ მოიძებნა - რეგისტრაციაში არ არის",
+          match ? "success" : "error",
+        );
+      }
+      function showUploadStatus(msg, type) {
+        const el = document.getElementById("uploadStatus");
+        el.classList.remove("hidden");
+        el.textContent = msg;
+        el.className = `status ${type}`;
+      }
+
+      // ── Match Result ──────────────────────────────────────────
+      function showMatchResult(match) {
+        const container = document.getElementById("scanResult");
+        container.classList.remove("hidden");
+        if (!match) {
+          container.innerHTML = `
+        <div class="glass-card text-center" style="max-width:420px;">
+          <div style="font-size:3rem;margin-bottom:12px;">🚫</div>
+          <h2>ვერ მოიძებნა</h2>
+          <p style="color:var(--muted);">ეს ადამიანი FaceLink-ში დარეგისტრირებული არ არის</p>
+        </div>`;
+          return;
+        }
+        const initials = (match.name[0] || "") + (match.surname[0] || "");
+        const socials = [
+          match.instagram && {
+            icon: "📸",
+            label: "Instagram",
+            val: match.instagram,
+            href: `https://instagram.com/${match.instagram.replace("@", "")}`,
+          },
+          match.facebook && {
+            icon: "👤",
+            label: "Facebook",
+            val: match.facebook,
+            href: `https://facebook.com/${match.facebook}`,
+          },
+          match.phone && {
+            icon: "📞",
+            label: "ტელეფონი",
+            val: match.phone,
+            href: `tel:${match.phone}`,
+          },
+          match.email && {
+            icon: "✉️",
+            label: "Gmail",
+            val: match.email,
+            href: `mailto:${match.email}`,
+          },
+        ].filter(Boolean);
+        container.innerHTML = `
+      <div class="profile-card">
+        <div class="match-badge">🎯 Match: ${match.matchScore}%</div>
+        <div class="profile-avatar">${initials}</div>
+        <div class="profile-name">${match.name} ${match.surname}</div>
+        <div class="section-title" style="margin-top:4px;">სოციალური ქსელები</div>
+        <div class="social-links">
+          ${
+            socials
+              .map(
+                (s) => `
+            <a class="social-link" href="${s.href}" target="_blank" rel="noopener">
+              <span class="social-icon">${s.icon}</span>
+              <div>
+                <div style="font-size:0.7rem;color:var(--muted);text-transform:uppercase;">${s.label}</div>
+                <div>${s.val}</div>
+              </div>
+            </a>`,
+              )
+              .join("") || '<p style="color:var(--muted)">კონტაქტი არ არის</p>'
+          }
+        </div>
+      </div>`;
+      }
+
+      // ── Dashboard ─────────────────────────────────────────────
+      async function renderDashboard() {
+        const session = getSession();
+        const container = document.getElementById("dashProfile");
+        if (!session) {
+          container.innerHTML = `<div class="text-center" style="color:var(--muted);padding:20px;">⚠️ გთხოვ, გაიარე ავტორიზაცია</div>`;
+          return;
+        }
+        let allUsers = [];
+        try {
+          allUsers = await getAllUsers();
+        } catch (e) {
+          console.error("Error fetching users:", e);
+        }
+
+        const initials = (session.name[0] || "") + (session.surname[0] || "");
+        const socials = [
+          session.instagram && {
+            icon: "📸",
+            label: "Instagram",
+            val: session.instagram,
+          },
+          session.facebook && {
+            icon: "👤",
+            label: "Facebook",
+            val: session.facebook,
+          },
+          session.phone && {
+            icon: "📞",
+            label: "ტელეფონი",
+            val: session.phone,
+          },
+          session.email && { icon: "✉️", label: "Gmail", val: session.email },
+        ].filter(Boolean);
+
+        // 🔥 show all registered users
+        const allUsersHTML = allUsers
+          .map((u) => {
+            const uInitials = (u.name[0] || "") + (u.surname[0] || "");
+            return `
+            <div class="profile-card" style="margin-top:12px;padding:16px;">
+              <div style="display:flex;align-items:center;gap:12px;">
+                <div class="profile-avatar" style="margin-bottom:0;width:60px;height:60px;font-size:1.4rem;">${uInitials}</div>
+                <div style="flex:1;">
+                  <div style="font-weight:600;">${u.name} ${u.surname}</div>
+                  <div style="font-size:0.75rem;color:var(--muted);">📱 ${u.phone || "—"}</div>
+                  <div style="font-size:0.75rem;color:var(--muted);">📧 ${u.email || "—"}</div>
+                </div>
+              </div>
+            </div>`;
+          })
+          .join("");
+
+        container.innerHTML = `
+      <div style="display:flex;align-items:center;gap:16px;margin-bottom:20px;">
+        <div class="profile-avatar" style="margin-bottom:0;">${initials}</div>
+        <div>
+          <div class="profile-name">${session.name} ${session.surname}</div>
+          <div style="color:var(--muted);font-size:0.85rem;">🔥 Firebase-ში შენახული</div>
+        </div>
+      </div>
+      <div class="stats-row">
+        <div class="stat-card"><div class="stat-val">${allUsers.length}</div><div class="stat-lbl">ბაზაში სულ</div></div>
+        <div class="stat-card"><div class="stat-val">${socials.length}</div><div class="stat-lbl">ჩემი კავშირი</div></div>
+      </div>
+      <div class="section-title">ჩემი მონაცემები</div>
+      <div class="social-links">
+        ${
+          socials
+            .map(
+              (s) => `
+          <div class="social-link">
+            <span class="social-icon">${s.icon}</span>
+            <div>
+              <div style="font-size:0.7rem;color:var(--muted);text-transform:uppercase;">${s.label}</div>
+              <div>${s.val}</div>
+            </div>
+          </div>`,
+            )
+            .join("") || '<p style="color:var(--muted)">კონტაქტი არ არის</p>'
+        }
+      </div>
+
+      <div style="margin-top:28px;border-top:1px solid var(--border);padding-top:20px;">
+        <div class="section-title">📱 ყველა რეგისტრირებული (სხვადსხვა ტელეფონებში)</div>
+        ${allUsersHTML || '<div style="color:var(--muted);padding:12px;">ჯერ არავინ დარეგისტრირდა</div>'}
+      </div>`;
+      }
+
+      // ── Navigation ────────────────────────────────────────────
+      async function showPage(page) {
+        stopStream(authStream);
+        authStream = null;
+        stopStream(scanStream);
+        scanStream = null;
+        clearInterval(autoScanTimer);
+        document.getElementById("scanResult").classList.add("hidden");
+        document
+          .querySelectorAll(".page")
+          .forEach((p) => p.classList.remove("active"));
+        document.getElementById("page-" + page).classList.add("active");
+        if (page === "landing") {
+          authStream = await startCamera(document.getElementById("authVideo"));
+          if (modelsLoaded && authMode === "login") startAutoScan();
+        }
+        if (page === "scan") {
+          scanStream = await startCamera(document.getElementById("scanVideo"));
+          if (modelsLoaded)
+            setStatus(
+              "scanCamStatus",
+              "✅ კამერა მზადაა — დააჭირე სკანირებას",
+              "success",
+            );
+        }
+        if (page === "dashboard") renderDashboard();
+      }
+
+      function switchAuthTab(mode) {
+        authMode = mode;
+        clearInterval(autoScanTimer);
+        document
+          .getElementById("tab-login")
+          .classList.toggle("active", mode === "login");
+        document
+          .getElementById("tab-register")
+          .classList.toggle("active", mode === "register");
+        document
+          .getElementById("loginPanel")
+          .classList.toggle("hidden", mode !== "login");
+        document
+          .getElementById("registerPanel")
+          .classList.toggle("hidden", mode !== "register");
+        capturedDescriptor = null;
+        document.getElementById("regForm").classList.add("hidden");
+        if (mode === "login" && modelsLoaded) startAutoScan();
+      }
+      function switchScanTab(mode) {
+        document
+          .getElementById("tab-cam-scan")
+          .classList.toggle("active", mode === "camera");
+        document
+          .getElementById("tab-upload-scan")
+          .classList.toggle("active", mode === "upload");
+        document
+          .getElementById("scanCamPanel")
+          .classList.toggle("hidden", mode !== "camera");
+        document
+          .getElementById("scanUploadPanel")
+          .classList.toggle("hidden", mode !== "upload");
+        document.getElementById("scanResult").classList.add("hidden");
+      }
+      function setStatus(id, msg, type) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.textContent = msg;
+        el.className = `status ${type}`;
+      }
+
+      // ── Init ──────────────────────────────────────────────────
+      async function init() {
+        authStream = await startCamera(document.getElementById("authVideo"));
+        const waitFor = (fn) =>
+          new Promise((res) => {
+            if (fn()) return res();
+            const id = setInterval(() => {
+              if (fn()) {
+                clearInterval(id);
+                res();
+              }
+            }, 100);
+          });
+        await waitFor(() => window.faceapi);
+        await waitFor(() => window._firebaseReady);
+        await loadModels();
+      }
+
+      document.addEventListener("DOMContentLoaded", init);
+    </script>
+  </body>
+</html>
